@@ -24,7 +24,7 @@
    **Every fund-moving action requires a fresh ML-DSA-87 (FIPS 204) signature, verified
    on chain by QoreChain's `pqcVerify` precompile, bound to the signer's registered
    on-chain key.** `msg.sender` alone never moves money.
-3. **Proof it works (60 s).** Run the test suite — **44 tests, including 10 attack
+3. **Proof it works (60 s).** Run the test suite — **62 tests, including 11 attack
    tests** (ECDSA-only approval, pubkey swap, replay, expired deadline, guardian trying
    to pay out, non-proven arbiter…) — all passing:
    ```bash
@@ -108,7 +108,7 @@ limits* for exactly what the mock does and does not prove).
 | Post-Quantum dApp requirement | Where DeedLock satisfies it | Evidence |
 |---|---|---|
 | Scoped EVM window | Deploy + contract interactions on Diana happen from accounts whose EVM authorisation window was opened (tx/value caps) via the native lane before any EVM tx — see *Bootstrap order* | Buyer window-open tx `1705A8A44C64C4A71E40E6DF5F44219B2142F6059713175BA704BDF1AA3F5FD6` (20 txs / 15 QOR cap); seller window-open tx `D10F6B0306AF106BB01B5DE2C5197D0371AE62E86C2D483D1BDBD9990A4BA886` (3 txs / 0.45 QOR cap) — both hybrid-signed native txs |
-| `pqcVerify` for sensitive actions | `_verifyPqc()` in `contracts/DeedLockEscrow.sol` gates release, arbitration, freeze/unfreeze and refund; checks `pqcKeyStatus` (registered + possession-proven + algorithm) and pubkey binding before calling `pqcVerify(0x0A01)` | Contract source + 44 Hardhat tests incl. 10 attack tests + **live proof**: both parties' real ML-DSA-87 signatures returned `true` from the live `0x0A01` precompile (eth_call pre-flight) and executed on chain (see *Live evidence*); a garbage signature reverted live with `PqcBadSignature` |
+| `pqcVerify` for sensitive actions | `_verifyPqc()` in `contracts/DeedLockEscrow.sol` gates release, arbitration, freeze/unfreeze and refund; checks `pqcKeyStatus` (registered + possession-proven + algorithm) and pubkey binding before calling `pqcVerify(0x0A01)` | Contract source + 62 Hardhat tests incl. 11 attack tests + **live proof**: both parties' real ML-DSA-87 signatures returned `true` from the live `0x0A01` precompile (eth_call pre-flight) and executed on chain (see *Live evidence*); a garbage signature reverted live with `PqcBadSignature` |
 | QCAI audit | QCAIA dashboard audit of the shipped source, all findings triaged in writing | Run 2026-11-16 on the exact deployed source (commit `f0e5fb9`): **score 82, risk MEDIUM**, 5 findings (1 HIGH, 2 MEDIUM, 1 LOW, 1 INFO) — triage in `audit/QCAI_AUDIT_PLAN.md`: 3 false positives with code-level reasons, 1 mitigated by design, 1 informational; no code changes resulted. Report PDF: `audit/QCAI-report-DeedLockEscrow-2026-11-16.pdf` (the dashboard issues no public report URL — its UI offers PDF export only; stated plainly rather than linking a URL that does not exist). Why no "on-chain AI audit" is claimed: those precompiles are inactive — see the plan |
 | Foundry/Hardhat tests | Hardhat + TypeScript suite, positive + negative/attack coverage | `npx hardhat test` → **44 passing** (re-run after deployment, 2026-11-15) |
 | Deployed on Diana testnet | `scripts/deploy.ts` targets chain ID 9800 and refuses any other chain | Contract `0xb6d7B326F44729772dbAD5B094B61E40C1a71b07` · deploy tx `0xe6baa83ee3ff023e66c011f88acbfaec248c9b889101a101a8b5d00316673b81` · full record in `deployments.testnet.json` |
@@ -242,13 +242,13 @@ the script header repeats these prerequisites.
   create → fund → dual-PQC-approval release of both tranches (escrow #0
   fully `Released`, all 0.2 QOR paid out) and a reverted
   garbage-signature approval; the dispute, freeze and refund paths are
-  covered by the local suite (44 tests) but were not run live.
+  covered by the local suite (62 tests) but were not run live.
 
 ## Repository layout
 
 ```
 contracts/   DeedLockEscrow.sol · IQorePqc.sol · MockPqc.sol (tests) · MockERC20.sol (tests)
-test/        DeedLockEscrow.test.ts — 44 tests (positive + attack)
+test/        DeedLockEscrow.test.ts — 62 tests (positive + attack)
 scripts/     deploy.ts — Diana (9800) deployment, refuses other chains
 deployments.testnet.json — live deployment record: address, parties, every native + EVM tx hash, verification results
 frontend/    Vite + React + TS demo — top panel reads live escrow state from Diana via eth_call;

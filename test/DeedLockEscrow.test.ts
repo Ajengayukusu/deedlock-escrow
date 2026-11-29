@@ -217,6 +217,94 @@ describe("DeedLockEscrow", function () {
       ).to.be.revertedWithCustomError(escrow, "InvalidTrancheSchedule");
     });
 
+    it("rejects a zero refund duration", async function () {
+      await expect(
+        escrow
+          .connect(buyer)
+          .createEscrow(
+            seller.address,
+            arbiter.address,
+            guardian.address,
+            ethers.ZeroAddress,
+            TOTAL,
+            TRANCHES,
+            0
+          )
+      ).to.be.revertedWithCustomError(escrow, "InvalidAmount");
+    });
+
+    it("rejects an empty tranche schedule", async function () {
+      await expect(
+        escrow
+          .connect(buyer)
+          .createEscrow(
+            seller.address,
+            arbiter.address,
+            guardian.address,
+            ethers.ZeroAddress,
+            TOTAL,
+            [],
+            SEVEN_DAYS
+          )
+      ).to.be.revertedWithCustomError(escrow, "InvalidTrancheSchedule");
+    });
+
+    it("rejects zero-address and colliding parties in every role", async function () {
+      const cases: [string, string, string][] = [
+        [ethers.ZeroAddress, arbiter.address, guardian.address], // no seller
+        [seller.address, ethers.ZeroAddress, guardian.address], // no arbiter
+        [seller.address, arbiter.address, ethers.ZeroAddress], // no guardian
+        [seller.address, seller.address, guardian.address], // seller == arbiter
+        [seller.address, arbiter.address, seller.address], // seller == guardian
+        [seller.address, guardian.address, guardian.address], // arbiter == guardian
+        [seller.address, buyer.address, guardian.address], // arbiter == buyer
+        [seller.address, arbiter.address, buyer.address], // guardian == buyer
+      ];
+      for (const [s, a, g] of cases) {
+        await expect(
+          escrow
+            .connect(buyer)
+            .createEscrow(s, a, g, ethers.ZeroAddress, TOTAL, TRANCHES, SEVEN_DAYS)
+        ).to.be.revertedWithCustomError(escrow, "InvalidParty");
+      }
+      expect(await escrow.escrowCount()).to.equal(0);
+    });
+
+    it("accepts exactly MAX_TRANCHES (5) tranches", async function () {
+      const two = ethers.parseEther("2");
+      const five = [two, two, two, two, two];
+      const id = await createNative(five, TOTAL);
+      expect(await escrow.getTranches(id)).to.deep.equal(five);
+      expect((await escrow.getEscrow(id)).status).to.equal(0); // Created
+    });
+
+    it("emits EscrowCreated with the full creation parameters", async function () {
+      await expect(
+        escrow
+          .connect(buyer)
+          .createEscrow(
+            seller.address,
+            arbiter.address,
+            guardian.address,
+            ethers.ZeroAddress,
+            TOTAL,
+            TRANCHES,
+            SEVEN_DAYS
+          )
+      )
+        .to.emit(escrow, "EscrowCreated")
+        .withArgs(
+          0,
+          buyer.address,
+          seller.address,
+          arbiter.address,
+          guardian.address,
+          ethers.ZeroAddress,
+          TOTAL,
+          3
+        );
+    });
+
     it("buyer funds a native escrow: status Funded, timelock starts, balance locked", async function () {
       const id = await createNative();
       const tx = await escrow.connect(buyer).fund(id, { value: TOTAL });
@@ -238,6 +326,13 @@ describe("DeedLockEscrow", function () {
       const id = await createNative();
       await expect(
         escrow.connect(buyer).fund(id, { value: TOTAL - 1n })
+      ).to.be.revertedWithCustomError(escrow, "InvalidAmount");
+    });
+
+    it("funding with more than the total (overpayment) reverts", async function () {
+      const id = await createNative();
+      await expect(
+        escrow.connect(buyer).fund(id, { value: TOTAL + 1n })
       ).to.be.revertedWithCustomError(escrow, "InvalidAmount");
     });
 
@@ -397,6 +492,50 @@ describe("DeedLockEscrow", function () {
       );
     });
 
+    it("a single-tranche escrow releases in full and completes after dual approval", async function () {
+      const id = await fundedNative([TOTAL], TOTAL);
+      await approveAs(buyer, id);
+      const tx = await approveAs(seller, id);
+      await expect(tx).to.changeEtherBalance(seller, TOTAL, {
+        includeFee: false,
+      });
+      const e = await escrow.getEscrow(id);
+      expect(e.status).to.equal(2); // Released
+      expect(e.currentTranche).to.equal(1);
+      expect(e.remainingAmount).to.equal(0);
+      expect(e.releasedAmount).to.equal(TOTAL);
+    });
+
+    it("approving a release on an unfunded (Created) escrow reverts", async function () {
+      const id = await createNative();
+      await expect(approveAs(buyer, id)).to.be.revertedWithCustomError(
+        escrow,
+        "InvalidStatus"
+      );
+    });
+
+    it("ATTACK: a signature bound to a different action (FREEZE) cannot approve a release", async function () {
+      const id = await fundedNative();
+      const e = await escrow.getEscrow(id);
+      const dl = await deadline();
+      const sig = await pqSig(buyer, id, "FREEZE", 0, e.approvalNonce, dl);
+      await expect(
+        escrow
+          .connect(buyer)
+          .approveRelease(id, pubkeyFor(buyer.address), sig, dl)
+      ).to.be.revertedWithCustomError(escrow, "PqcBadSignature");
+    });
+
+    it("emits TrancheApproved on the first approval and TrancheReleased on execution", async function () {
+      const id = await fundedNative();
+      await expect(approveAs(buyer, id))
+        .to.emit(escrow, "TrancheApproved")
+        .withArgs(id, 0, buyer.address);
+      await expect(approveAs(seller, id))
+        .to.emit(escrow, "TrancheReleased")
+        .withArgs(id, 0, seller.address, TRANCHES[0]);
+    });
+
     it("a registered key WITHOUT proof of possession cannot approve", async function () {
       const id = await fundedNative();
       await mock.registerKey(seller.address, pubkeyFor(seller.address), false);
@@ -489,6 +628,30 @@ describe("DeedLockEscrow", function () {
       ).to.be.revertedWithCustomError(escrow, "PqcBadSignature");
     });
 
+    it("freezing an already frozen escrow reverts", async function () {
+      const id = await fundedNative();
+      const f = await pqAction(guardian, id, "FREEZE");
+      await escrow
+        .connect(guardian)
+        .freeze(id, pubkeyFor(guardian.address), f.sig, f.dl);
+      const f2 = await pqAction(guardian, id, "FREEZE");
+      await expect(
+        escrow
+          .connect(guardian)
+          .freeze(id, pubkeyFor(guardian.address), f2.sig, f2.dl)
+      ).to.be.revertedWithCustomError(escrow, "AlreadyFrozen");
+    });
+
+    it("unfreezing an escrow that is not frozen reverts", async function () {
+      const id = await fundedNative();
+      const u = await pqAction(guardian, id, "UNFREEZE");
+      await expect(
+        escrow
+          .connect(guardian)
+          .unfreeze(id, pubkeyFor(guardian.address), u.sig, u.dl)
+      ).to.be.revertedWithCustomError(escrow, "NotFrozen");
+    });
+
     it("a frozen escrow blocks even a post-timelock refund", async function () {
       const id = await fundedNative(TRANCHES, TOTAL, 3600);
       const f = await pqAction(guardian, id, "FREEZE");
@@ -546,6 +709,32 @@ describe("DeedLockEscrow", function () {
       await expect(tx).to.changeEtherBalance(buyer, TOTAL - TRANCHES[0], {
         includeFee: false,
       });
+    });
+
+    it("refund at exactly the refund deadline is still rejected (timelock boundary)", async function () {
+      const id = await fundedNative(TRANCHES, TOTAL, 3600);
+      const e = await escrow.getEscrow(id);
+      // The claim transaction lands in a block timestamped exactly at the
+      // deadline; the contract requires block.timestamp > refundDeadline.
+      // (setNextBlockTimestamp, not increaseTo: the latter would mine an
+      // empty block at the deadline and push the claim one second past it.)
+      await time.setNextBlockTimestamp(Number(e.refundDeadline));
+      await expect(refundAttempt(id)).to.be.revertedWithCustomError(
+        escrow,
+        "TimelockNotReached"
+      );
+    });
+
+    it("refund with a garbage PQ signature is rejected after the timelock", async function () {
+      const id = await fundedNative(TRANCHES, TOTAL, 3600);
+      await time.increase(3601);
+      const dl = await deadline();
+      await expect(
+        escrow
+          .connect(buyer)
+          .claimRefund(id, pubkeyFor(buyer.address), "0xbeef", dl)
+      ).to.be.revertedWithCustomError(escrow, "PqcBadSignature");
+      expect((await escrow.getEscrow(id)).status).to.equal(1); // still Funded
     });
 
     it("the seller cannot trigger a refund", async function () {
@@ -643,6 +832,39 @@ describe("DeedLockEscrow", function () {
       );
     });
 
+    it("a stranger cannot raise a dispute", async function () {
+      const id = await fundedNative();
+      await expect(
+        escrow.connect(stranger).raiseDispute(id)
+      ).to.be.revertedWithCustomError(escrow, "NotParty");
+      expect((await escrow.getEscrow(id)).status).to.equal(1); // still Funded
+    });
+
+    it("arbitration with sellerBps above 10000 reverts", async function () {
+      const id = await fundedNative();
+      await escrow.connect(buyer).raiseDispute(id);
+      await expect(arbitrateAs(arbiter, id, 10001)).to.be.revertedWithCustomError(
+        escrow,
+        "InvalidBps"
+      );
+    });
+
+    it("arbitration at 0 bps pays the entire remainder to the buyer", async function () {
+      const id = await fundedNative();
+      await escrow.connect(seller).raiseDispute(id);
+      const tx = await arbitrateAs(arbiter, id, 0);
+      await expect(tx)
+        .to.emit(escrow, "Arbitrated")
+        .withArgs(id, arbiter.address, 0, TOTAL);
+      await expect(tx).to.changeEtherBalances(
+        [seller, buyer],
+        [0, TOTAL]
+      );
+      const e = await escrow.getEscrow(id);
+      expect(e.status).to.equal(5); // Resolved
+      expect(e.releasedAmount).to.equal(0);
+    });
+
     it("arbitrating an undisputed escrow reverts", async function () {
       const id = await fundedNative();
       await expect(arbitrateAs(arbiter, id, 5000)).to.be.revertedWithCustomError(
@@ -703,6 +925,27 @@ describe("DeedLockEscrow", function () {
       expect(await fusd.balanceOf(await escrow.getAddress())).to.equal(
         F_TOTAL - F_TRANCHES[0]
       );
+    });
+
+    it("funding an ERC-20 escrow with native value attached reverts", async function () {
+      await fusd.mint(buyer.address, F_TOTAL);
+      const id = Number(await escrow.escrowCount());
+      await escrow
+        .connect(buyer)
+        .createEscrow(
+          seller.address,
+          arbiter.address,
+          guardian.address,
+          await fusd.getAddress(),
+          F_TOTAL,
+          F_TRANCHES,
+          SEVEN_DAYS
+        );
+      await fusd.connect(buyer).approve(await escrow.getAddress(), F_TOTAL);
+      await expect(
+        escrow.connect(buyer).fund(id, { value: 1n })
+      ).to.be.revertedWithCustomError(escrow, "InvalidAmount");
+      expect(await fusd.balanceOf(await escrow.getAddress())).to.equal(0);
     });
 
     it("arbitration splits the fUSD remainder between buyer and seller", async function () {
