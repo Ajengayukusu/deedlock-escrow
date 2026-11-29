@@ -156,8 +156,24 @@ re-read independently via `eth_call`: `releasedAmount = 0.2 QOR`,
 `Released`. (`escrowCount` is now 3: escrow #1 was created by an unrelated
 external account and was never funded — not ours, left untouched.)
 
+**Third full cycle — escrow #3 (30 Nov 2026).** The complete flow was run a
+third time end-to-end on the live contract. Both parties' EVM windows had
+expired or been exhausted, so each first reopened a fresh window via a
+hybrid-signed native transaction (buyer
+`996657C5E038D754009B428EDD4F7B2AFD67B71E6F6D76A0CD8D33C9E9288278`, seller
+`2D8B3F39A2B9AF9ACF84079385C668ECC6A0FD4B5783FD34017CBA90103F4593`):
+create `0x3976b08d…2823` → fund 0.2 QOR
+`0x6750b7fc…548a` → buyer PQ approve T1 `0xd8aae217…fa56` → seller PQ approve
+T1 → release `0x96141b5d…1558` → buyer PQ approve T2 `0xafc3192d…6c37` →
+seller PQ approve T2 → release `0x62658c6d…b4aa`. Every signature was
+pre-flighted against the real `pqcVerify` precompile before broadcast.
+Final state of escrow #3, re-read independently via `eth_call`:
+`releasedAmount = 0.2 QOR`, `remainingAmount = 0`, `currentTranche = 2`,
+`approvalNonce = 2`, status `Released`. (`escrowCount` is now 4; escrow #1
+remains untouched.)
+
 **The hosted demo now reads the chain.** The demo's top panel fetches
-`escrowCount` + `getEscrow(0)` + `getEscrow(2)` live from Diana via
+`escrowCount` + `getEscrow(0)` + `getEscrow(2)` + `getEscrow(3)` live from Diana via
 `eth_call` and links every cycle transaction to the explorer; the
 interactive walkthrough below it remains a clearly-labelled local
 simulation that sends no transactions.

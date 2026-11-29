@@ -124,7 +124,7 @@
       "note": "Window closed (live: false) \u2014 the seller's tranche index 1 approval used the last of its 3 txs. Reopen via a hybrid native tx before any further seller EVM transaction."
     }
   },
-  "escrowCountNow": 3,
+  "escrowCountNow": 4,
   "escrow2Cycle2026-11-19": {
     "purpose": "Second full escrow cycle on the live contract (upgrade round, 19 Nov 2026): create -> fund -> dual ML-DSA-87 approvals -> both tranches released.",
     "escrowId": 2,
@@ -149,5 +149,28 @@
     "verification": "Independent eth_call re-read of getEscrow(2) and escrowCount() after the run."
   },
   "escrow1ExternalNote": "escrowCount is 3 because escrow #1 (buyer 0x1175E26b24330faD35969fC53f228C6299e21F25, seller 0x29D65D485c5F165aD44AAD5325ab5CB714ed8698) was created by an unrelated external account, total 0.2 QOR, status Created, never funded. Not ours; left untouched.",
-  "frontendLivePanel2026-11-19": "Hosted demo (GitHub Pages) now reads escrowCount + getEscrow(0) + getEscrow(2) live from https://evm-testnet.qore.host via eth_call and links all cycle txs to the explorer. The interactive walkthrough remains a labelled local simulation. Bundle index-BmzBbmSt.js verified served at ajengayukusu.github.io/deedlock-escrow/."
+  "frontendLivePanel2026-11-19": "Hosted demo (GitHub Pages) now reads escrowCount + getEscrow(0) + getEscrow(2) live from https://evm-testnet.qore.host via eth_call and links all cycle txs to the explorer. The interactive walkthrough remains a labelled local simulation. Bundle index-BmzBbmSt.js verified served at ajengayukusu.github.io/deedlock-escrow/.",
+  "escrow3Cycle2026-11-30": {
+    "purpose": "Third full escrow cycle (quality-strengthening round, 30 Nov 2026): the complete create -> fund -> dual ML-DSA-87 approvals per tranche -> full release flow run a third time end-to-end on the live contract. Both parties' EVM windows had expired/been exhausted and were reopened first via hybrid-signed native transactions; the buyer was topped up 2 QOR from working account idx8 (tx 56D260F5A6104DDC4F373DD98930A6128DA628B17FCBAB46B59AE93584FE1BFA). Escrow #1 (unrelated external account) was not touched.",
+    "escrowId": 3,
+    "buyerWindowReopenTxHash": "996657C5E038D754009B428EDD4F7B2AFD67B71E6F6D76A0CD8D33C9E9288278",
+    "sellerWindowReopenTxHash": "2D8B3F39A2B9AF9ACF84079385C668ECC6A0FD4B5783FD34017CBA90103F4593",
+    "createTx": "0x3976b08d7d9e095130bc52c4c26ce25976f38166245aa1eecc64bff39a002823",
+    "fundTx": "0x6750b7fc7df8e2c308690e93558ed93713b87a3fecffc72cd81f5213c344548a",
+    "buyerApproveTranche0Tx": "0xd8aae21758655254c95f506ee8aeb05ff087d3186a02415bb770b6408d84fa56",
+    "sellerApproveTranche0ReleaseTx": "0x96141b5d29e4ceffe48db170425663ea99dda11d1e85d9cd71070afe03731558",
+    "buyerApproveTranche1Tx": "0xafc3192de0dfc5fe906d862fa649b18a03485023bc671254e90d5046ff6d7c37",
+    "sellerApproveTranche1ReleaseTx": "0x62658c6d07b3d872281b7b8d3007a002266401acc6792db7d9d0f3689ffdb4aa",
+    "preflight": "Every ML-DSA-87 signature pre-flighted with eth_call to the real pqcVerify precompile (0x0A01) before broadcast: buyer and seller, both tranches, all returned true.",
+    "finalState": {
+      "totalAmountWei": "200000000000000000",
+      "releasedAmountWei": "200000000000000000",
+      "remainingAmountWei": "0",
+      "currentTranche": 2,
+      "approvalNonce": 2,
+      "status": "Released (2)"
+    },
+    "verification": "Independently re-read via eth_call after completion: escrowCount() = 4, getEscrow(3) status 2, released 0.2 QOR, remaining 0."
+  },
+  "frontendLivePanel2026-11-30": "Hosted demo (GitHub Pages) live panel updated 30 Nov 2026: now reads escrowCount + getEscrow(0) + getEscrow(2) + getEscrow(3) live from Diana and links all three cycles' transactions to the explorer."
 }

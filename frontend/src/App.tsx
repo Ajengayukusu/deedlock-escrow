@@ -101,6 +101,12 @@ const CYCLE_TXS: { id: number; label: string; hash: string }[] = [
   { id: 2, label: "seller PQ approve T1 → release", hash: "0xf069c90388f65b32959555a9b94162fbc43cc4af2fba0180f4ea55b321ff2648" },
   { id: 2, label: "buyer PQ approve T2", hash: "0xa011448f2c1dbee02fab1aaa1e8331d6c2caced382bbedc3e8550357776c5134" },
   { id: 2, label: "seller PQ approve T2 → release", hash: "0x0633c9fdc61ad3ca731974e23d963374b992f873127b6e0fc29fe4056ed84bf4" },
+  { id: 3, label: "create", hash: "0x3976b08d7d9e095130bc52c4c26ce25976f38166245aa1eecc64bff39a002823" },
+  { id: 3, label: "fund 0.2 QOR", hash: "0x6750b7fc7df8e2c308690e93558ed93713b87a3fecffc72cd81f5213c344548a" },
+  { id: 3, label: "buyer PQ approve T1", hash: "0xd8aae21758655254c95f506ee8aeb05ff087d3186a02415bb770b6408d84fa56" },
+  { id: 3, label: "seller PQ approve T1 → release", hash: "0x96141b5d29e4ceffe48db170425663ea99dda11d1e85d9cd71070afe03731558" },
+  { id: 3, label: "buyer PQ approve T2", hash: "0xafc3192de0dfc5fe906d862fa649b18a03485023bc671254e90d5046ff6d7c37" },
+  { id: 3, label: "seller PQ approve T2 → release", hash: "0x62658c6d07b3d872281b7b8d3007a002266401acc6792db7d9d0f3689ffdb4aa" },
 ];
 
 function LivePanel() {
@@ -118,7 +124,7 @@ function LivePanel() {
         const count = Number(BigInt(countOut));
         const block = Number(BigInt(await rpcCall("eth_blockNumber", [])));
         const ours: LiveEscrow[] = [];
-        for (const id of [0, 2]) {
+        for (const id of [0, 2, 3]) {
           if (id < count) ours.push(await fetchLiveEscrow(id));
         }
         if (!cancelled) setState({ kind: "ok", count, block, escrows: ours });
@@ -151,7 +157,7 @@ function LivePanel() {
       {state.kind === "ok" && (
         <>
           <p className="hint">
-            escrowCount on chain: <b>{state.count}</b> · read at EVM block {state.block}. Our two
+            escrowCount on chain: <b>{state.count}</b> · read at EVM block {state.block}. Our three
             fully-released demo escrows:
           </p>
           {state.escrows.map((e) => (
