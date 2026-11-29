@@ -6,7 +6,7 @@
 
 **Demo video (≤ 3 min):** https://www.youtube.com/watch?v=VcxvVxkuW8Q
 
-> **DP jual-beli properti & kendaraan bekas, dikunci oleh dua tanda tangan ML-DSA-87.**
+> **Property & vehicle down payments, locked by two ML-DSA-87 signatures.**
 > Built for the **QoreChain Developer Fest "Build Before Q-Day"** — **Post-Quantum dApp** category.
 > Testnet: **QoreChain Diana** (EVM chain ID 9800) · Contract: Solidity 0.8.24 · License: MIT
 
