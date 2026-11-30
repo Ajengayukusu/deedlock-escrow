@@ -401,7 +401,7 @@ export default function App() {
         Funds stay locked in the contract and are released only when <b>the buyer AND the seller both
         sign with an ML-DSA-87 key</b> registered on-chain — an ECDSA key
         alone is never enough. On testnet that signature is genuinely verified
-        by the <i>pqcVerify</i> precompile; two full escrow cycles have already
+        by the <i>pqcVerify</i> precompile; three full escrow cycles have already
         run on chain that way (live panel below). In the interactive walkthrough
         further down, the approval buttons simulate it.
       </p>
