@@ -275,7 +275,7 @@ AI_USAGE.md  How AI was used to build this project, and what humans decided
 
 ## Credits
 
-Built with the official QoreChain stack: `@qorechain/sdk` / `create-qorechain-dapp`
+Built with the official QoreChain stack: `@qorechain/sdk` + `@qorechain/pqc` / `create-qorechain-dapp`
 0.14.0 patterns, the Diana PQC precompiles (0x0A01 / 0x0A02), OpenZeppelin
 Contracts 5 (ReentrancyGuard, SafeERC20) and Hardhat. Fest:
 https://build.qorechain.io — docs: https://docs.qorechain.io/build-before-qday
